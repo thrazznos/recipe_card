@@ -13,6 +13,14 @@ const scrapeErrors: Record<string, ScrapeError> = {
     title: "Check the link",
     message: "Enter a complete recipe link starting with http:// or https://.",
   },
+  BLOCKED_DESTINATION: {
+    title: "That address can't be fetched",
+    message: "For safety, the app only fetches public websites. Check the link and try a public recipe page.",
+  },
+  PAGE_TOO_LARGE: {
+    title: "This page is too large to process",
+    message: "Try a simpler recipe page with less content.",
+  },
   ACCESS_BLOCKED: {
     title: "This site did not allow the request",
     message: "The site requires sign-in or blocks automated access. Check its terms or look for an official recipe API. This app cannot override the site's access rules.",
