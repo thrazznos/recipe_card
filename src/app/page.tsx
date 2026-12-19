@@ -3,10 +3,50 @@
 import { useState } from "react";
 import { RecipeCard, RecipeData } from "@/components/RecipeCard";
 
+type ScrapeError = {
+  title: string;
+  message: string;
+};
+
+const scrapeErrors: Record<string, ScrapeError> = {
+  INVALID_URL: {
+    title: "Check the link",
+    message: "Enter a complete recipe link starting with http:// or https://.",
+  },
+  ACCESS_BLOCKED: {
+    title: "This site did not allow the request",
+    message: "The site requires sign-in or blocks automated access. Check its terms or look for an official recipe API. This app cannot override the site's access rules.",
+  },
+  RATE_LIMITED: {
+    title: "The site is temporarily limiting requests",
+    message: "Wait a while before trying again, or check whether the site offers an official API.",
+  },
+  RECIPE_DATA_MISSING: {
+    title: "We couldn't find recipe data",
+    message: "This page may not publish recipe details in a format this app can read. Try another recipe page that allows automated access, or enter the recipe manually.",
+  },
+  TIMEOUT: {
+    title: "The site took too long to respond",
+    message: "Try again later. If the problem continues, the site may be unavailable or may not accept automated requests.",
+  },
+  UNREACHABLE: {
+    title: "We couldn't reach the site",
+    message: "Check the link and your connection, then try again.",
+  },
+  FETCH_FAILED: {
+    title: "The site couldn't provide the page",
+    message: "The site returned an error. Try again later or check whether it offers an official recipe API.",
+  },
+  INTERNAL_ERROR: {
+    title: "Something went wrong",
+    message: "The app couldn't process this page. Please try again later.",
+  },
+};
+
 export default function Home() {
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<ScrapeError | null>(null);
   const [recipeData, setRecipeData] = useState<RecipeData | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -26,13 +66,22 @@ export default function Home() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.error || "Failed to scrape recipe");
+        setError(
+          scrapeErrors[data.code] ?? {
+            title: "We couldn't create the recipe card",
+            message: "The request failed. Check the link and try again later.",
+          }
+        );
+        return;
       }
 
       setRecipeData(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setError(err.message || "Something went wrong. Make sure the URL is a valid recipe page.");
+      setError({
+        title: "We couldn't reach the app",
+        message: "Check your connection and try again.",
+      });
     } finally {
       setLoading(false);
     }
@@ -82,9 +131,18 @@ export default function Home() {
             </div>
           </form>
 
+          <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">
+            Only use recipe pages that allow automated access. Check the site&apos;s terms; this app can&apos;t verify permission or robots.txt rules.
+          </p>
+
           {error && (
-            <div className="mt-4 p-4 bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-400 rounded-md">
-              {error}
+            <div
+              className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+              role="alert"
+              aria-live="assertive"
+            >
+              <h2 className="font-semibold">{error.title}</h2>
+              <p className="mt-1 text-sm">{error.message}</p>
             </div>
           )}
         </div>

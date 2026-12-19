@@ -7,19 +7,53 @@ export async function POST(req: NextRequest) {
         const { url } = body;
 
         if (!url) {
-            return NextResponse.json({ error: "URL is required" }, { status: 400 });
+            return NextResponse.json({ code: "INVALID_URL" }, { status: 400 });
+        }
+
+        let parsedUrl: URL;
+        try {
+            parsedUrl = new URL(url);
+        } catch {
+            return NextResponse.json({ code: "INVALID_URL" }, { status: 400 });
+        }
+
+        if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+            return NextResponse.json({ code: "INVALID_URL" }, { status: 400 });
         }
 
         // 1. Fetch the HTML
-        const response = await fetch(url, {
-            headers: {
-                "User-Agent":
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
-            },
-        });
+        let response: Response;
+        try {
+            response = await fetch(parsedUrl.toString(), {
+                headers: {
+                    "User-Agent":
+                        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+                    "Accept": "text/html,application/xhtml+xml",
+                    "Accept-Language": "en-US,en;q=0.9",
+                },
+                signal: AbortSignal.timeout(15_000),
+            });
+        } catch (error) {
+            const isTimeout =
+                error instanceof Error &&
+                (error.name === "TimeoutError" || error.name === "AbortError");
+            return NextResponse.json(
+                { code: isTimeout ? "TIMEOUT" : "UNREACHABLE" },
+                { status: isTimeout ? 504 : 502 }
+            );
+        }
 
         if (!response.ok) {
-            return NextResponse.json({ error: `Failed to fetch URL: ${response.statusText}` }, { status: response.status });
+            if (response.status === 403 || response.status === 401) {
+                return NextResponse.json(
+                    { code: "ACCESS_BLOCKED" },
+                    { status: response.status }
+                );
+            }
+            if (response.status === 429) {
+                return NextResponse.json({ code: "RATE_LIMITED" }, { status: 429 });
+            }
+            return NextResponse.json({ code: "FETCH_FAILED" }, { status: response.status });
         }
 
         const html = await response.text();
@@ -59,7 +93,7 @@ export async function POST(req: NextRequest) {
         });
 
         if (!recipeData) {
-            return NextResponse.json({ error: "No recipe data found on this page (looking for ld+json Recipe)" }, { status: 404 });
+            return NextResponse.json({ code: "RECIPE_DATA_MISSING" }, { status: 404 });
         }
 
         // 4. Normalize Data
@@ -117,6 +151,6 @@ export async function POST(req: NextRequest) {
 
     } catch (error: any) {
         console.error("Scraping error:", error);
-        return NextResponse.json({ error: "Internal Server Error", details: error.message }, { status: 500 });
+        return NextResponse.json({ code: "INTERNAL_ERROR" }, { status: 500 });
     }
 }
