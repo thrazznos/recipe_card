@@ -33,7 +33,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: node-app
-          path: .
+          path: |
+            .next/**
+            node_modules/**
+            public/**
+            next.config.ts
+            package.json
+            package-lock.json
+          include-hidden-files: true
 
   deploy:
     runs-on: ubuntu-latest
